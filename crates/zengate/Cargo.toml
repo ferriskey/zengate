@@ -13,7 +13,7 @@ categories.workspace = true
 
 [features]
 default = []
-pdp = ["dep:zengate-pdp"]
+pdp = ["dep:zengate-pdp", "zengate-axum?/pdp"]
 cedar = ["pdp", "dep:zengate-cedar"]
 client = ["dep:zengate-client", "zengate-client/reqwest"]
 axum = ["dep:zengate-axum"]
