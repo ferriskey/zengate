@@ -1,0 +1,30 @@
+[package]
+name = "zengate-cedar"
+description = "Cedar policy engine adapter for zengate OpenID AuthZEN policy decision points"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+cedar-policy.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zengate-pdp.workspace = true
+zengate-types.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+http-body-util.workspace = true
+tokio.workspace = true
+tower.workspace = true
+zengate-conformance.workspace = true
+
+[lints]
+workspace = true

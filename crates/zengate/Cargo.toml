@@ -1,0 +1,46 @@
+[package]
+name = "zengate"
+description = "OpenID AuthZEN Authorization API 1.0 toolkit: types, PDP kit, Cedar adapter, PEP client and middleware"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+default = []
+pdp = ["dep:zengate-pdp"]
+cedar = ["pdp", "dep:zengate-cedar"]
+client = ["dep:zengate-client"]
+axum = ["dep:zengate-axum"]
+mcp = ["dep:zengate-mcp"]
+conformance = ["dep:zengate-conformance"]
+full = ["pdp", "cedar", "client", "axum", "mcp", "conformance"]
+
+[dependencies]
+zengate-types.workspace = true
+zengate-pdp = { workspace = true, optional = true }
+zengate-cedar = { workspace = true, optional = true }
+zengate-client = { workspace = true, optional = true }
+zengate-axum = { workspace = true, optional = true }
+zengate-mcp = { workspace = true, optional = true }
+zengate-conformance = { workspace = true, optional = true }
+
+[dev-dependencies]
+axum.workspace = true
+cedar-policy.workspace = true
+tokio = { workspace = true, features = ["net"] }
+
+[[example]]
+name = "cedar_pdp"
+required-features = ["cedar"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lints]
+workspace = true
