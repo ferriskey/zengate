@@ -2,8 +2,8 @@
 
 Rust toolkit for the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html)
 (Final, 11 January 2026): protocol types, a policy decision point (PDP) kit on
-axum, a Cedar adapter, a PEP client, a conformance harness, and, later, axum
-enforcement middleware and an MCP binding.
+axum, a Cedar adapter, a PEP client, axum enforcement middleware, a
+conformance harness, and, later, an MCP binding.
 
 ## Crates
 
@@ -14,7 +14,7 @@ enforcement middleware and an MCP binding.
 | `zengate-cedar` | `CedarPdp`: Cedar policies behind the `Pdp` trait | usable, evaluation only |
 | `zengate-conformance` | Spec examples as fixtures, black-box HTTP harness and CLI for any PDP | usable |
 | `zengate-client` | Fail-closed PEP client: discovery, evaluation, evaluations, search with pagination | usable |
-| `zengate-axum` | PEP middleware for axum applications | placeholder |
+| `zengate-axum` | `PepLayer`: fail-closed PEP middleware for axum, remote or in-process PDP | usable |
 | `zengate-mcp` | AuthZEN for Model Context Protocol servers | placeholder |
 | `zengate` | Re-exports the above behind feature flags | usable |
 
@@ -154,6 +154,22 @@ To expose the search APIs, also implement `SubjectSearch`, `ResourceSearch` or
 `.action_search()` on the `PdpRouter`. The metadata then lists them.
 
 To add the PDP to an existing axum app: `app.merge(pdp_router)`.
+
+To protect routes of an axum app with the PDP, add `PepLayer` from
+`zengate-axum` (feature `axum`). It maps each request to an evaluation and
+refuses it with 403 unless the PDP permits:
+
+```rust,ignore
+let app = Router::new()
+    .route("/documents/{id}", get(show))
+    .route_layer(PepLayer::new(pdp_client, |request: &RequestView<'_>| {
+        Some(EvaluationRequest::new(
+            request.extensions().get::<Subject>()?.clone(),
+            Action::new("can_read"),
+            Resource::new("document", request.param("id")?),
+        ))
+    }));
+```
 
 ### 4. Before production
 

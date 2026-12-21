@@ -2721,6 +2721,20 @@ dependencies = [
 [[package]]
 name = "zengate-axum"
 version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "cedar-policy",
+ "http",
+ "http-body-util",
+ "tokio",
+ "tower",
+ "tracing",
+ "zengate-cedar",
+ "zengate-client",
+ "zengate-pdp",
+ "zengate-types",
+]
 
 [[package]]
 name = "zengate-cedar"
