@@ -2,3 +2,6 @@
 #![doc = include_str!("../README.md")]
 
 pub mod spec;
+
+#[cfg(feature = "harness")]
+pub mod harness;

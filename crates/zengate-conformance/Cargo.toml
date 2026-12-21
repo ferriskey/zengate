@@ -10,7 +10,52 @@ repository.workspace = true
 homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
-include = ["src/**", "fixtures/**", "README.md"]
+include = ["src/**", "fixtures/**", "README.md", "LICENSE"]
+
+[features]
+default = []
+harness = [
+    "dep:bytes",
+    "dep:http",
+    "dep:reqwest",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:tokio",
+    "dep:url",
+    "dep:zengate-client",
+    "dep:zengate-types",
+]
+
+[dependencies]
+bytes = { workspace = true, optional = true }
+http = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+zengate-client = { workspace = true, optional = true }
+zengate-types = { workspace = true, optional = true }
+
+[dev-dependencies]
+axum.workspace = true
+cedar-policy.workspace = true
+http-body-util.workspace = true
+tokio.workspace = true
+tower.workspace = true
+zengate-cedar.workspace = true
+zengate-pdp.workspace = true
+
+[[bin]]
+name = "zengate-conformance"
+required-features = ["harness"]
+
+[[test]]
+name = "harness"
+required-features = ["harness"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true

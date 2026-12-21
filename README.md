@@ -2,8 +2,8 @@
 
 Rust toolkit for the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html)
 (Final, 11 January 2026): protocol types, a policy decision point (PDP) kit on
-axum, a Cedar adapter, a PEP client, and, later, axum enforcement middleware,
-an MCP binding and a conformance suite.
+axum, a Cedar adapter, a PEP client, a conformance harness, and, later, axum
+enforcement middleware and an MCP binding.
 
 ## Crates
 
@@ -12,7 +12,7 @@ an MCP binding and a conformance suite.
 | `zengate-types` | Serde types for the information model, evaluation, evaluations, search, metadata | usable |
 | `zengate-pdp` | `Pdp` trait and search traits, axum router for the `/access/v1/` API and metadata | usable |
 | `zengate-cedar` | `CedarPdp`: Cedar policies behind the `Pdp` trait | usable, evaluation only |
-| `zengate-conformance` | Every JSON example of the spec as a fixture | fixtures only |
+| `zengate-conformance` | Spec examples as fixtures, black-box HTTP harness and CLI for any PDP | usable |
 | `zengate-client` | Fail-closed PEP client: discovery, evaluation, evaluations, search with pagination | usable |
 | `zengate-axum` | PEP middleware for axum applications | placeholder |
 | `zengate-mcp` | AuthZEN for Model Context Protocol servers | placeholder |

@@ -10,8 +10,12 @@ impl BearerToken {
         Self(Zeroizing::new(token.into()))
     }
 
+    pub fn expose_secret(&self) -> &str {
+        self.0.as_str()
+    }
+
     pub(crate) fn header_value(&self) -> String {
-        format!("Bearer {}", self.0.as_str())
+        format!("Bearer {}", self.expose_secret())
     }
 }
 
