@@ -1,3 +1,4 @@
+use std::error::Error;
 use std::fmt;
 use std::future::Future;
 use std::mem;
@@ -10,7 +11,9 @@ use axum::body::Body;
 use axum::response::{IntoResponse, Response};
 use http::request::Parts;
 use http::{Method, Request, StatusCode};
-use serde_json::{Value, json};
+use http_body_util::LengthLimitError;
+use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use tower::{Layer, Service};
 use zengate_axum::DecisionPoint;
 
@@ -19,13 +22,16 @@ use crate::operation::Operation;
 
 pub const FORBIDDEN: i64 = -32003;
 const PARSE_ERROR: i64 = -32700;
+const INVALID_REQUEST: i64 = -32600;
 const DEFAULT_MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
+const DEFAULT_MAX_EVALUATIONS: usize = 100;
 
 #[derive(Debug, Clone)]
 struct Config {
     binding: Binding,
     allowed: Vec<String>,
     max_body_bytes: usize,
+    max_evaluations: usize,
 }
 
 pub struct McpGuardLayer<D, I> {
@@ -43,6 +49,7 @@ impl<D: DecisionPoint, I: Identify> McpGuardLayer<D, I> {
                 binding,
                 allowed: Vec::new(),
                 max_body_bytes: DEFAULT_MAX_BODY_BYTES,
+                max_evaluations: DEFAULT_MAX_EVALUATIONS,
             }),
         }
     }
@@ -54,6 +61,11 @@ impl<D: DecisionPoint, I: Identify> McpGuardLayer<D, I> {
 
     pub fn max_body_bytes(mut self, max_body_bytes: usize) -> Self {
         Arc::make_mut(&mut self.config).max_body_bytes = max_body_bytes;
+        self
+    }
+
+    pub fn max_evaluations(mut self, max_evaluations: usize) -> Self {
+        Arc::make_mut(&mut self.config).max_evaluations = max_evaluations;
         self
     }
 }
@@ -142,12 +154,16 @@ where
                 return Ok(inner.call(request).await?.into_response());
             }
             let (parts, body) = request.into_parts();
-            let Ok(bytes) = axum::body::to_bytes(body, config.max_body_bytes).await else {
-                return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
+            let bytes = match axum::body::to_bytes(body, config.max_body_bytes).await {
+                Ok(bytes) => bytes,
+                Err(error) if is_length_limit(&error) => {
+                    return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
+                }
+                Err(_) => return Ok(StatusCode::BAD_REQUEST.into_response()),
             };
-            let Ok(message) = serde_json::from_slice::<Value>(&bytes) else {
-                let error = rpc_error(Value::Null, PARSE_ERROR, "Parse error");
-                return Ok((StatusCode::BAD_REQUEST, Json(error)).into_response());
+            let message = match Message::parse(&bytes) {
+                Ok(message) => message,
+                Err(code) => return Ok(rejected(code)),
             };
             let gate = Gate {
                 decision_point: &*decision_point,
@@ -156,12 +172,62 @@ where
                 parts: &parts,
             };
             if gate.permits(&message).await {
+                drop(message);
                 let request = Request::from_parts(parts, Body::from(bytes));
                 Ok(inner.call(request).await?.into_response())
             } else {
                 Ok(forbidden(&message))
             }
         })
+    }
+}
+
+fn is_length_limit(error: &axum::Error) -> bool {
+    let mut source: Option<&(dyn Error + 'static)> = Some(error);
+    while let Some(error) = source {
+        if error.is::<LengthLimitError>() {
+            return true;
+        }
+        source = error.source();
+    }
+    false
+}
+
+#[derive(Debug, Deserialize)]
+struct Envelope<'a> {
+    #[serde(borrow)]
+    id: Option<&'a RawValue>,
+    method: Option<String>,
+    #[serde(borrow)]
+    params: Option<&'a RawValue>,
+}
+
+#[derive(Debug)]
+struct Message<'a> {
+    batch: bool,
+    items: Vec<Envelope<'a>>,
+}
+
+impl<'a> Message<'a> {
+    fn parse(bytes: &'a [u8]) -> Result<Self, i64> {
+        let raw: &RawValue = serde_json::from_slice(bytes).map_err(|_| PARSE_ERROR)?;
+        let text = raw.get();
+        let (batch, items) = if text.starts_with('[') {
+            let items: Vec<&RawValue> = serde_json::from_str(text).map_err(|_| INVALID_REQUEST)?;
+            (true, items)
+        } else {
+            (false, vec![raw])
+        };
+        let items = items
+            .into_iter()
+            .map(|item| {
+                if !item.get().starts_with('{') {
+                    return Err(INVALID_REQUEST);
+                }
+                serde_json::from_str::<Envelope<'a>>(item.get()).map_err(|_| INVALID_REQUEST)
+            })
+            .collect::<Result<_, _>>()?;
+        Ok(Self { batch, items })
     }
 }
 
@@ -173,26 +239,35 @@ struct Gate<'a, D, I> {
 }
 
 impl<D: DecisionPoint, I: Identify> Gate<'_, D, I> {
-    async fn permits(&self, message: &Value) -> bool {
-        let items = match message {
-            Value::Array(items) => items.as_slice(),
-            single => std::slice::from_ref(single),
-        };
-        let mut caller: Option<Option<Caller>> = None;
-        for item in items {
-            let Some(method) = item.get("method").and_then(Value::as_str) else {
+    async fn permits(&self, message: &Message<'_>) -> bool {
+        let mut operations = Vec::new();
+        for item in &message.items {
+            let Some(method) = item.method.as_deref() else {
                 continue;
             };
             let operation = if self.config.allowed.iter().any(|allowed| allowed == method) {
                 Operation::Protocol
             } else {
-                Operation::classify(method, item.get("params"))
+                Operation::classify(method, item.params.map(RawValue::get))
             };
-            if !operation.needs_authorization() {
-                continue;
+            if operation.needs_authorization() {
+                operations.push((method, operation));
             }
-            let caller = caller.get_or_insert_with(|| self.identify.identify(self.parts));
-            if !self.decide(caller.as_ref(), &operation, method).await {
+        }
+        if operations.is_empty() {
+            return true;
+        }
+        if operations.len() > self.config.max_evaluations {
+            tracing::debug!(
+                count = operations.len(),
+                max = self.config.max_evaluations,
+                "too many operations in one message, denying"
+            );
+            return false;
+        }
+        let caller = self.identify.identify(self.parts);
+        for (method, operation) in &operations {
+            if !self.decide(caller.as_ref(), operation, method).await {
                 return false;
             }
         }
@@ -223,29 +298,51 @@ impl<D: DecisionPoint, I: Identify> Gate<'_, D, I> {
     }
 }
 
-fn rpc_error(id: Value, code: i64, message: &str) -> Value {
-    json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "error": { "code": code, "message": message },
-    })
+#[derive(Debug, Serialize)]
+struct RpcError<'a> {
+    jsonrpc: &'static str,
+    id: &'a RawValue,
+    error: ErrorBody,
 }
 
-fn forbidden(message: &Value) -> Response {
-    let error = |item: &Value| {
-        let id = item.get("id")?;
-        item.get("method")?;
-        Some(rpc_error(id.clone(), FORBIDDEN, "Forbidden"))
+#[derive(Debug, Serialize)]
+struct ErrorBody {
+    code: i64,
+    message: &'static str,
+}
+
+fn rpc_error<'a>(id: &'a RawValue, code: i64, message: &'static str) -> RpcError<'a> {
+    RpcError {
+        jsonrpc: "2.0",
+        id,
+        error: ErrorBody { code, message },
+    }
+}
+
+fn rejected(code: i64) -> Response {
+    let message = if code == PARSE_ERROR {
+        "Parse error"
+    } else {
+        "Invalid Request"
     };
-    let body = match message {
-        Value::Array(items) => {
-            let errors: Vec<Value> = items.iter().filter_map(error).collect();
-            (!errors.is_empty()).then_some(Value::Array(errors))
-        }
-        single => error(single),
-    };
-    match body {
-        Some(body) => Json(body).into_response(),
-        None => StatusCode::ACCEPTED.into_response(),
+    (
+        StatusCode::BAD_REQUEST,
+        Json(rpc_error(RawValue::NULL, code, message)),
+    )
+        .into_response()
+}
+
+fn forbidden(message: &Message<'_>) -> Response {
+    let errors: Vec<RpcError<'_>> = message
+        .items
+        .iter()
+        .filter(|item| item.method.is_some())
+        .filter_map(|item| item.id)
+        .map(|id| rpc_error(id, FORBIDDEN, "Forbidden"))
+        .collect();
+    match (message.batch, errors.as_slice()) {
+        (_, []) => StatusCode::ACCEPTED.into_response(),
+        (false, [error]) => Json(error).into_response(),
+        _ => Json(errors).into_response(),
     }
 }

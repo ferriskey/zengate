@@ -5,7 +5,7 @@ mod binding;
 mod guard;
 mod operation;
 
-pub use binding::{Binding, Caller, Identify};
+pub use binding::{Binding, Caller, Identify, InvalidServer};
 pub use guard::{FORBIDDEN, McpGuard, McpGuardLayer};
 pub use operation::Operation;
 pub use zengate_axum::DecisionPoint;

@@ -91,8 +91,12 @@ fn server<D: DecisionPoint>(layer: McpGuardLayer<D, Identity>) -> Server {
     Server { router, reached }
 }
 
+fn files() -> Binding {
+    Binding::new("files").unwrap_or_else(|error| panic!("{error}"))
+}
+
 fn guard<D: DecisionPoint>(decision_point: D) -> McpGuardLayer<D, Identity> {
-    McpGuardLayer::new(decision_point, Binding::new("files"), caller as Identity)
+    McpGuardLayer::new(decision_point, files(), caller as Identity)
 }
 
 async fn post_json(
@@ -349,7 +353,7 @@ fn operations_cover_resources_prompts_and_completions() {
     ];
     for (method, params, expected) in cases {
         assert_eq!(
-            Operation::classify(method, Some(&params)),
+            Operation::classify(method, Some(&params.to_string())),
             expected,
             "{method}"
         );
@@ -358,7 +362,7 @@ fn operations_cover_resources_prompts_and_completions() {
 
 #[test]
 fn binding_follows_the_ferriskey_agent_schema() {
-    let binding = Binding::new("files");
+    let binding = files();
     let read = Operation::ReadResource {
         uri: "file:///notes.md".to_owned(),
     };
@@ -401,5 +405,93 @@ async fn cedar_policies_decide_tool_calls() -> TestResult {
     let (_, reply) = post_json(&server, &call_tool(3, "delete"), Some("alice")).await?;
     assert_eq!(reply["error"]["code"], json!(FORBIDDEN));
     assert_eq!(reached(&server), 1);
+    Ok(())
+}
+
+async fn post_raw(
+    server: &Server,
+    body: &str,
+) -> Result<(StatusCode, String), Box<dyn std::error::Error>> {
+    let request = Request::post("/mcp")
+        .header("content-type", "application/json")
+        .header("x-user", "alice")
+        .body(Body::from(body.to_owned()))?;
+    let response = server.router.clone().oneshot(request).await?;
+    let status = response.status();
+    let bytes = response.into_body().collect().await?.to_bytes();
+    Ok((status, String::from_utf8(bytes.to_vec())?))
+}
+
+#[tokio::test]
+async fn unknown_notification_methods_are_denied() -> TestResult {
+    let server = server(guard(Recorder::default()));
+    let request = request(1, "notifications/private-operation", json!({}));
+    let (_, reply) = post_json(&server, &request, Some("alice")).await?;
+    assert_eq!(reply["error"]["code"], json!(FORBIDDEN));
+    let notification = json!({ "jsonrpc": "2.0", "method": "notifications/private-operation" });
+    let (status, _) = post_json(&server, &notification, Some("alice")).await?;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    assert_eq!(reached(&server), 0);
+    Ok(())
+}
+
+#[test]
+fn server_names_cannot_collide_with_target_names() {
+    assert!(Binding::new("a/b").is_err());
+    assert!(Binding::new("").is_err());
+    assert!(Binding::new("a").is_ok());
+}
+
+#[tokio::test]
+async fn refusals_echo_the_request_id_verbatim() -> TestResult {
+    let server = server(guard(Recorder::default()));
+    let body = r#"{"jsonrpc":"2.0","id":18446744073709551617,"method":"tools/call","params":{"name":"delete"}}"#;
+    let (status, reply) = post_raw(&server, body).await?;
+    assert_eq!(status, StatusCode::OK);
+    assert!(reply.contains(r#""id":18446744073709551617"#), "{reply}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn ambiguous_messages_are_rejected_before_the_server() -> TestResult {
+    let server = server(guard(Recorder::default()));
+    let duplicate_method = r#"{"jsonrpc":"2.0","id":1,"method":"ping","method":"tools/call","params":{"name":"delete"}}"#;
+    let (status, reply) = post_raw(&server, duplicate_method).await?;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(reply.contains("-32600"), "{reply}");
+
+    let duplicate_name = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read","name":"delete"}}"#;
+    let (_, reply) = post_raw(&server, duplicate_name).await?;
+    assert!(reply.contains(&FORBIDDEN.to_string()), "{reply}");
+
+    for body in [
+        r#"{"jsonrpc":"2.0","id":3,"method":7}"#,
+        r#"[["x","tools/call"]]"#,
+        r#"[1]"#,
+        r#""tools/call""#,
+    ] {
+        let (status, _) = post_raw(&server, body).await?;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    }
+    assert_eq!(reached(&server), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn batches_over_the_evaluation_budget_are_denied_without_decisions() -> TestResult {
+    let recorder = Recorder::default();
+    let server = server(guard(recorder.clone()).max_evaluations(2));
+    let batch = json!([
+        call_tool(1, "read"),
+        call_tool(2, "read"),
+        call_tool(3, "read")
+    ]);
+    let (_, reply) = post_json(&server, &batch, Some("alice")).await?;
+    assert_eq!(reply.as_array().map(Vec::len), Some(3));
+    assert!(recorder.seen().is_empty());
+    let batch = json!([call_tool(1, "read"), call_tool(2, "read")]);
+    let (_, reply) = post_json(&server, &batch, Some("alice")).await?;
+    assert_eq!(reply, batch);
+    assert_eq!(recorder.seen().len(), 2);
     Ok(())
 }

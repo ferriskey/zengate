@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde::Deserialize;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
@@ -9,7 +9,7 @@ pub enum Operation {
     Unknown { method: String },
 }
 
-const PROTOCOL_METHODS: [&str; 8] = [
+const PROTOCOL_METHODS: [&str; 12] = [
     "initialize",
     "ping",
     "logging/setLevel",
@@ -18,47 +18,64 @@ const PROTOCOL_METHODS: [&str; 8] = [
     "resources/templates/list",
     "prompts/list",
     "resources/unsubscribe",
+    "notifications/initialized",
+    "notifications/cancelled",
+    "notifications/progress",
+    "notifications/roots/list_changed",
 ];
 
+#[derive(Debug, Deserialize)]
+struct Params {
+    name: Option<String>,
+    uri: Option<String>,
+    #[serde(rename = "ref")]
+    reference: Option<Reference>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Reference {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    name: Option<String>,
+    uri: Option<String>,
+}
+
+fn object<'a, T: Deserialize<'a>>(json: &'a str) -> Option<T> {
+    json.trim_start()
+        .starts_with('{')
+        .then(|| serde_json::from_str(json).ok())
+        .flatten()
+}
+
 impl Operation {
-    pub fn classify(method: &str, params: Option<&Value>) -> Self {
-        let text = |key: &str| {
-            params
-                .and_then(|params| params.get(key))
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        };
+    pub fn classify(method: &str, params: Option<&str>) -> Self {
         let unknown = || Self::Unknown {
             method: method.to_owned(),
         };
-        match method {
-            "tools/call" => text("name").map_or_else(unknown, |name| Self::CallTool { name }),
-            "resources/read" | "resources/subscribe" => {
-                text("uri").map_or_else(unknown, |uri| Self::ReadResource { uri })
-            }
-            "prompts/get" => text("name").map_or_else(unknown, |name| Self::GetPrompt { name }),
-            "completion/complete" => {
-                let reference = params.and_then(|params| params.get("ref"));
-                let field = |key: &str| {
-                    reference
-                        .and_then(|reference| reference.get(key))
-                        .and_then(Value::as_str)
-                        .map(str::to_owned)
-                };
-                match field("type").as_deref() {
-                    Some("ref/prompt") => {
-                        field("name").map_or_else(unknown, |name| Self::GetPrompt { name })
-                    }
-                    Some("ref/resource") => {
-                        field("uri").map_or_else(unknown, |uri| Self::ReadResource { uri })
-                    }
-                    _ => unknown(),
-                }
-            }
-            method if method.starts_with("notifications/") => Self::Protocol,
-            method if PROTOCOL_METHODS.contains(&method) => Self::Protocol,
-            _ => unknown(),
+        if PROTOCOL_METHODS.contains(&method) {
+            return Self::Protocol;
         }
+        let Some(params) = params.and_then(object::<Params>) else {
+            return unknown();
+        };
+        let operation = match method {
+            "tools/call" => params.name.map(|name| Self::CallTool { name }),
+            "resources/read" | "resources/subscribe" => {
+                params.uri.map(|uri| Self::ReadResource { uri })
+            }
+            "prompts/get" => params.name.map(|name| Self::GetPrompt { name }),
+            "completion/complete" => {
+                params
+                    .reference
+                    .and_then(|reference| match reference.kind.as_deref() {
+                        Some("ref/prompt") => reference.name.map(|name| Self::GetPrompt { name }),
+                        Some("ref/resource") => reference.uri.map(|uri| Self::ReadResource { uri }),
+                        _ => None,
+                    })
+            }
+            _ => None,
+        };
+        operation.unwrap_or_else(unknown)
     }
 
     pub fn needs_authorization(&self) -> bool {

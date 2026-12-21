@@ -2803,6 +2803,7 @@ dependencies = [
  "cedar-policy",
  "http",
  "http-body-util",
+ "serde",
  "serde_json",
  "tokio",
  "tower",

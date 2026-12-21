@@ -1,3 +1,6 @@
+use std::error::Error;
+use std::fmt;
+
 use http::request::Parts;
 use serde_json::Value;
 use zengate_types::{Action, Context, EvaluationRequest, Properties, Resource, Subject};
@@ -42,11 +45,28 @@ pub struct Binding {
     server: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidServer(String);
+
+impl fmt::Display for InvalidServer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid mcp server name {:?}: it must be non-empty and must not contain '/'",
+            self.0
+        )
+    }
+}
+
+impl Error for InvalidServer {}
+
 impl Binding {
-    pub fn new(server: impl Into<String>) -> Self {
-        Self {
-            server: server.into(),
+    pub fn new(server: impl Into<String>) -> Result<Self, InvalidServer> {
+        let server = server.into();
+        if server.is_empty() || server.contains('/') {
+            return Err(InvalidServer(server));
         }
+        Ok(Self { server })
     }
 
     pub fn server(&self) -> &str {
