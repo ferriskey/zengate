@@ -10,7 +10,7 @@ This crate re-exports the zengate crates behind feature flags.
 | always on | `zengate::types` | `zengate-types` | usable |
 | `pdp` | `zengate::pdp` | `zengate-pdp` | usable |
 | `cedar` | `zengate::cedar` | `zengate-cedar` | usable, evaluation only |
-| `client` | `zengate::client` | `zengate-client` | placeholder |
+| `client` | `zengate::client` | `zengate-client` | usable |
 | `axum` | `zengate::axum` | `zengate-axum` | placeholder |
 | `mcp` | `zengate::mcp` | `zengate-mcp` | placeholder |
 | `conformance` | `zengate::conformance` | `zengate-conformance` | spec fixtures only |
