@@ -388,6 +388,37 @@ async fn repeated_page_token_stops_the_search() -> TestResult {
 }
 
 #[tokio::test]
+async fn page_token_cycle_stops_the_search() -> TestResult {
+    let page = |token: &str, id: &str| {
+        json_reply(
+            json!({ "page": { "next_token": token }, "results": [{ "type": "account", "id": id }] }),
+        )
+    };
+    let transport = Scripted::new(vec![page("A", "1"), page("B", "2"), page("A", "3")]);
+    let client = Client::new(&transport, identifier());
+    let request: ResourceSearchRequest =
+        serde_json::from_str(spec::S8_2_3_FIG15_SEARCH_REQUEST_PAGE_LIMIT.json)?;
+    let result = client.all_resources(&request).await;
+    assert!(matches!(result, Err(ClientError::RepeatedPageToken)));
+    assert_eq!(transport.seen().len(), 3);
+    Ok(())
+}
+
+#[tokio::test]
+async fn token_sent_in_the_first_request_counts_as_seen() -> TestResult {
+    let transport = Scripted::new(vec![json_reply(
+        json!({ "page": { "next_token": "A" }, "results": [] }),
+    )]);
+    let client = Client::new(&transport, identifier());
+    let mut request: ResourceSearchRequest =
+        serde_json::from_str(spec::S8_2_3_FIG15_SEARCH_REQUEST_PAGE_LIMIT.json)?;
+    request.page.get_or_insert_with(Default::default).token = Some("A".to_owned());
+    let result = client.all_resources(&request).await;
+    assert!(matches!(result, Err(ClientError::RepeatedPageToken)));
+    Ok(())
+}
+
+#[tokio::test]
 async fn search_results_over_the_limit_are_rejected() -> TestResult {
     let client = discovered(library_router()).await?.with_limits(Limits {
         max_search_results: 2,
@@ -424,16 +455,24 @@ async fn reqwest_transport_refuses_plain_http() -> TestResult {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let server = tokio::spawn(async move { axum::serve(listener, library_router()).await });
-    let transport = zengate_client::ReqwestTransport::new()?;
-    let request = Request::post(format!("http://{address}/access/v1/evaluation"))
-        .header("content-type", "application/json")
-        .body(Bytes::from(spec::S6_1_1_FIG14_EVALUATION_REQUEST.json))?;
-    let error = transport
-        .send(request, 1024)
-        .await
-        .err()
-        .ok_or("plain http was accepted")?;
-    assert!(format!("{error:?}").contains("BadScheme"), "{error:?}");
+    let transports = [
+        zengate_client::ReqwestTransport::new()?,
+        zengate_client::ReqwestTransport::with_builder(
+            reqwest::Client::builder().https_only(false),
+            std::time::Duration::from_secs(5),
+        )?,
+    ];
+    for transport in transports {
+        let request = Request::post(format!("http://{address}/access/v1/evaluation"))
+            .header("content-type", "application/json")
+            .body(Bytes::from(spec::S6_1_1_FIG14_EVALUATION_REQUEST.json))?;
+        let error = transport
+            .send(request, 1024)
+            .await
+            .err()
+            .ok_or("plain http was accepted")?;
+        assert!(format!("{error:?}").contains("BadScheme"), "{error:?}");
+    }
     server.abort();
     Ok(())
 }

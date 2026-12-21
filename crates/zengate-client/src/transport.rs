@@ -63,17 +63,20 @@ pub(crate) mod reqwest {
         }
 
         pub fn with_timeout(timeout: Duration) -> Result<Self, TransportError> {
-            let client = reqwest::Client::builder()
+            Self::with_builder(reqwest::Client::builder(), timeout)
+        }
+
+        pub fn with_builder(
+            builder: reqwest::ClientBuilder,
+            timeout: Duration,
+        ) -> Result<Self, TransportError> {
+            let client = builder
                 .https_only(true)
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(timeout)
                 .build()
                 .map_err(TransportError::new)?;
             Ok(Self { client })
-        }
-
-        pub fn from_client(client: reqwest::Client) -> Self {
-            Self { client }
         }
     }
 

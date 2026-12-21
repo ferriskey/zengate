@@ -14,11 +14,13 @@ Fail-closed behaviour:
 - `is_permitted` returns `false` on any error: transport failure, timeout,
   non-200 status, non-JSON body, body over `Limits::max_response_bytes`.
 - `ReqwestTransport` refuses plain http and does not follow redirects. Default
-  timeout: 5 seconds.
+  timeout: 5 seconds. `ReqwestTransport::with_builder` takes your own
+  `reqwest::ClientBuilder` (custom TLS roots, proxy) and applies these three
+  rules on top of it.
 - `evaluations` rejects a response whose number of decisions does not match the
   request and its `evaluations_semantic`. A `deny_on_first_deny` answer that
   stops early must end on a deny.
-- `all_*` stops with an error when the PDP sends back the token it received, or
+- `all_*` stops with an error when the PDP sends back a token it already received, or
   after `Limits::max_search_pages` pages or `Limits::max_search_results` results.
 - An endpoint missing from the metadata is `ClientError::Unsupported`; no request
   is sent.

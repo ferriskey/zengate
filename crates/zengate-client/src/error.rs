@@ -26,7 +26,7 @@ pub enum ClientError {
     DecisionCount { requested: usize, returned: usize },
     #[error("search did not finish within {limit} pages")]
     TooManyPages { limit: usize },
-    #[error("pdp returned the page token it was sent")]
+    #[error("pdp returned a page token it was already sent")]
     RepeatedPageToken,
     #[error("search returned more than {limit} results")]
     TooManyResults { limit: usize },

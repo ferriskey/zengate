@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use bytes::Bytes;
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use http::{HeaderValue, Request, StatusCode};
@@ -220,7 +222,11 @@ impl<T: Transport> Client<T> {
         E: DeserializeOwned,
     {
         let mut request = request.clone();
-        let mut sent_token = request.page().and_then(|page| page.token.clone());
+        let mut sent_tokens: HashSet<String> = request
+            .page()
+            .and_then(|page| page.token.clone())
+            .into_iter()
+            .collect();
         let mut results = Vec::new();
         for _ in 0..self.limits.max_search_pages {
             let response: SearchResponse<E> = self.post(url, &request).await?;
@@ -234,14 +240,13 @@ impl<T: Transport> Client<T> {
             let Some(next_token) = next_token else {
                 return Ok(results);
             };
-            if sent_token.as_deref() == Some(next_token.as_str()) {
+            if !sent_tokens.insert(next_token.clone()) {
                 return Err(ClientError::RepeatedPageToken);
             }
             request
                 .page_mut()
                 .get_or_insert_with(PageRequest::default)
-                .token = Some(next_token.clone());
-            sent_token = Some(next_token);
+                .token = Some(next_token);
         }
         Err(ClientError::TooManyPages {
             limit: self.limits.max_search_pages,
