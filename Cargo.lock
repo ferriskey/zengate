@@ -2021,6 +2021,9 @@ dependencies = [
 name = "zengate"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "cedar-policy",
+ "tokio",
  "zengate-axum",
  "zengate-cedar",
  "zengate-client",

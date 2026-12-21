@@ -30,6 +30,15 @@ zengate-axum = { workspace = true, optional = true }
 zengate-mcp = { workspace = true, optional = true }
 zengate-conformance = { workspace = true, optional = true }
 
+[dev-dependencies]
+axum.workspace = true
+cedar-policy.workspace = true
+tokio = { workspace = true, features = ["net"] }
+
+[[example]]
+name = "cedar_pdp"
+required-features = ["cedar"]
+
 [package.metadata.docs.rs]
 all-features = true
 
