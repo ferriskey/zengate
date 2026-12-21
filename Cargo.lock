@@ -2763,6 +2763,23 @@ dependencies = [
 [[package]]
 name = "zengate-conformance"
 version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "cedar-policy",
+ "http",
+ "http-body-util",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
+ "zengate-cedar",
+ "zengate-client",
+ "zengate-pdp",
+ "zengate-types",
+]
 
 [[package]]
 name = "zengate-mcp"

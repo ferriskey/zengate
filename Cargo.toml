@@ -14,7 +14,7 @@ categories = ["authentication", "web-programming"]
 
 [workspace.dependencies]
 zengate-types = { version = "0.1.0", path = "crates/zengate-types" }
-zengate-client = { version = "0.1.0", path = "crates/zengate-client" }
+zengate-client = { version = "0.1.0", path = "crates/zengate-client", default-features = false }
 zengate-pdp = { version = "0.1.0", path = "crates/zengate-pdp" }
 zengate-cedar = { version = "0.1.0", path = "crates/zengate-cedar" }
 zengate-axum = { version = "0.1.0", path = "crates/zengate-axum" }
