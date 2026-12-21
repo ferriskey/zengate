@@ -2798,6 +2798,20 @@ dependencies = [
 [[package]]
 name = "zengate-mcp"
 version = "0.1.0"
+dependencies = [
+ "axum",
+ "cedar-policy",
+ "http",
+ "http-body-util",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tracing",
+ "zengate-axum",
+ "zengate-cedar",
+ "zengate-client",
+ "zengate-types",
+]
 
 [[package]]
 name = "zengate-pdp"
