@@ -1,6 +1,6 @@
 [package]
 name = "zengate-client"
-description = "HTTP client for OpenID AuthZEN Authorization API 1.0 policy decision points"
+description = "Fail-closed HTTP client for OpenID AuthZEN Authorization API 1.0 policy decision points"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
@@ -10,6 +10,30 @@ repository.workspace = true
 homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
+
+[features]
+default = ["reqwest"]
+reqwest = ["dep:reqwest"]
+
+[dependencies]
+bytes.workspace = true
+http.workspace = true
+reqwest = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+zengate-types.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+http-body-util.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["net"] }
+tower.workspace = true
+zengate-conformance.workspace = true
+zengate-pdp.workspace = true
 
 [lints]
 workspace = true
