@@ -2,6 +2,7 @@
 name = "zengate-mcp"
 description = "OpenID AuthZEN authorization binding for Model Context Protocol servers"
 readme = "README.md"
+include = ["src/**/*", "README.md", "LICENSE"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +11,31 @@ repository.workspace = true
 homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
+
+[features]
+default = []
+pdp = ["zengate-axum/pdp"]
+
+[dependencies]
+axum.workspace = true
+http-body-util.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+tower.workspace = true
+tracing.workspace = true
+zengate-axum.workspace = true
+zengate-types.workspace = true
+
+[dev-dependencies]
+cedar-policy.workspace = true
+tokio.workspace = true
+zengate-axum = { workspace = true, features = ["pdp"] }
+zengate-cedar.workspace = true
+zengate-client = { workspace = true, features = ["reqwest"] }
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true
