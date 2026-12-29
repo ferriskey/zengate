@@ -59,12 +59,10 @@ With `bob@example.com` the answer is `{"decision":false}`, still with HTTP 200: 
 
 ## Use it in your project
 
-```toml
-[dependencies]
-zengate = { version = "0.0.1", features = ["cedar"] }
-cedar-policy = "4.16"
-axum = "0.8"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+```sh
+cargo add zengate --features cedar
+cargo add cedar-policy@4.16 axum@0.8
+cargo add tokio@1 --features macros,rt-multi-thread,net
 ```
 
 Serve decisions from Cedar policies ([full example](crates/zengate/examples/cedar_pdp.rs)):
