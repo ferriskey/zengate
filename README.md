@@ -1,66 +1,51 @@
-# zengate
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="zengate, OpenID AuthZEN for Rust" width="100%">
+</picture>
 
-Rust toolkit for the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html)
-(Final, 11 January 2026): protocol types, a policy decision point (PDP) kit on
-axum, a Cedar adapter, a PEP client, axum enforcement middleware, a
-conformance harness and an authorization guard for MCP servers.
+<br>
 
-## Crates
+zengate is a set of Rust crates for the [OpenID AuthZEN Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html), the standard way for an application to ask "may this subject do this action on this resource?". Use it to ask the question, to answer it, or to put it in front of an axum route or an MCP server.
 
-| Crate | Purpose | Status |
-|---|---|---|
-| `zengate-types` | Serde types for the information model, evaluation, evaluations, search, metadata | usable |
-| `zengate-pdp` | `Pdp` trait and search traits, axum router for the `/access/v1/` API and metadata | usable |
-| `zengate-cedar` | `CedarPdp`: Cedar policies behind the `Pdp` trait | usable, evaluation only |
-| `zengate-conformance` | Spec examples as fixtures, black-box HTTP harness and CLI for any PDP | usable |
-| `zengate-client` | Fail-closed PEP client: discovery, evaluation, evaluations, search with pagination | usable |
-| `zengate-axum` | `PepLayer`: fail-closed PEP middleware for axum, remote or in-process PDP | usable |
-| `zengate-mcp` | `McpGuardLayer`: authorizes MCP tool calls, resource reads and prompts (Streamable HTTP) | usable, listings not filtered |
-| `zengate` | Re-exports the above behind feature flags | usable |
+> [!WARNING]
+> **zengate is in early development.** Any 0.0.x release can break the API.
 
-## Spec coverage
+## What you can build
 
-| Spec section | API | Status |
-|---|---|---|
-| 6 | `POST /access/v1/evaluation` | done |
-| 7 | `POST /access/v1/evaluations`, defaults, `execute_all`, `deny_on_first_deny`, `permit_on_first_permit` | done |
-| 8.4 | `POST /access/v1/search/subject` | router done, no Cedar implementation |
-| 8.5 | `POST /access/v1/search/resource` | router done, no Cedar implementation |
-| 8.6 | `POST /access/v1/search/action` | router done, no Cedar implementation |
-| 9 | `GET /.well-known/authzen-configuration` | done, `signed_metadata` not verified |
-| 10 | HTTPS JSON binding, `X-Request-ID` | done |
+| | Goal | Crate |
+|:-:|---|---|
+| <img src=".github/assets/decide.svg" width="32" alt=""> | **Answer access requests** with Cedar policies or your own logic | [`zengate-pdp`](crates/zengate-pdp), [`zengate-cedar`](crates/zengate-cedar) |
+| <img src=".github/assets/enforce.svg" width="32" alt=""> | **Protect axum routes,** with a remote or in-process decision | [`zengate-axum`](crates/zengate-axum), [`zengate-client`](crates/zengate-client) |
+| <img src=".github/assets/agents.svg" width="32" alt=""> | **Control what AI agents call** on an MCP server | [`zengate-mcp`](crates/zengate-mcp) |
 
-## Usage
+## How it works
 
-### 1. Run the example PDP
+```mermaid
+flowchart LR
+    caller[User or AI agent] --> pep[Your app or MCP server<br>zengate-axum<br>zengate-mcp]
+    pep <-->|allowed?<br>AuthZEN| pdp[Decision point<br>zengate-pdp]
+    pdp --> cedar[Cedar policies<br>zengate-cedar]
+```
+
+- **It fails closed.** A deny, an error or an unreachable decision point all refuse the request.
+- **Each side works alone.** The client talks to any AuthZEN decision point, such as [FerrisKey](https://github.com/ferriskey/ferriskey), and the server answers any AuthZEN client.
+- **Conformance can be checked.** `zengate-conformance` runs black-box tests against any decision point over HTTP.
+
+## Quick start
+
+Start the example decision point, which serves the policies in [`library.cedar`](crates/zengate/examples/library.cedar):
 
 ```sh
+git clone https://github.com/ferriskey/zengate
+cd zengate
 cargo run -p zengate --example cedar_pdp --features cedar
 ```
 
-It serves the Cedar policies in
-[`crates/zengate/examples/library.cedar`](crates/zengate/examples/library.cedar)
-on `http://127.0.0.1:8080`. Change the address with `ZENGATE_ADDR` and the
-PDP identifier advertised in the metadata with `ZENGATE_PDP`.
-
-### 2. Call it
-
-Discover the endpoints:
-
-```sh
-curl -s http://127.0.0.1:8080/.well-known/authzen-configuration
-```
-
-```json
-{"policy_decision_point":"https://pdp.example.com","access_evaluation_endpoint":"https://pdp.example.com/access/v1/evaluation","access_evaluations_endpoint":"https://pdp.example.com/access/v1/evaluations"}
-```
-
-Ask one question:
+Ask it a question from another terminal:
 
 ```sh
 curl -s -X POST http://127.0.0.1:8080/access/v1/evaluation \
   -H 'content-type: application/json' \
-  -H 'x-request-id: req-42' \
   -d '{"subject":{"type":"user","id":"alice@example.com"},
        "action":{"name":"can_read"},
        "resource":{"type":"account","id":"123"}}'
@@ -70,39 +55,9 @@ curl -s -X POST http://127.0.0.1:8080/access/v1/evaluation \
 {"decision":true}
 ```
 
-The response carries `x-request-id: req-42`. With `bob@example.com` the answer
-is `{"decision":false}`, still with HTTP 200: a deny is a decision, not an error.
+With `bob@example.com` the answer is `{"decision":false}`, still with HTTP 200: a deny is a decision, not an error.
 
-Ask several questions in one call. Top-level `subject` and `action` are
-defaults; an item can override them:
-
-```sh
-curl -s -X POST http://127.0.0.1:8080/access/v1/evaluations \
-  -H 'content-type: application/json' \
-  -d '{"subject":{"type":"user","id":"alice@example.com"},
-       "action":{"name":"can_read"},
-       "evaluations":[
-         {"resource":{"type":"document","id":"boxcarring.md"}},
-         {"action":{"name":"can_edit"},"resource":{"type":"document","id":"resource-search.md"}}
-       ]}'
-```
-
-```json
-{"evaluations":[{"decision":true},{"decision":false}]}
-```
-
-Add `"options":{"evaluations_semantic":"deny_on_first_deny"}` or
-`"permit_on_first_permit"` to stop at the first deny or permit.
-
-A request with a missing field is a `400`:
-
-```text
-Failed to deserialize the JSON body into the target type: missing field `resource` at line 1 column 81
-```
-
-### 3. Use it in your project
-
-Add the dependencies:
+## Use it in your project
 
 ```toml
 [dependencies]
@@ -112,8 +67,7 @@ axum = "0.8"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 ```
 
-With Cedar policies, this is the whole server
-(same code as [`examples/cedar_pdp.rs`](crates/zengate/examples/cedar_pdp.rs)):
+Serve decisions from Cedar policies ([full example](crates/zengate/examples/cedar_pdp.rs)):
 
 ```rust,ignore
 let policies: PolicySet = std::fs::read_to_string("policies.cedar")?.parse()?;
@@ -122,42 +76,7 @@ let app = PdpRouter::new(pdp, PdpIdentifier::parse("https://pdp.example.com")?).
 axum::serve(TcpListener::bind("127.0.0.1:8080").await?, app).await?;
 ```
 
-With your own logic instead of Cedar, implement `Pdp`:
-
-```rust,ignore
-use std::convert::Infallible;
-use zengate::pdp::{Pdp, PdpRouter};
-use zengate::types::{Decision, EvaluationRef};
-
-struct OwnerOnly;
-
-impl Pdp for OwnerOnly {
-    type Error = Infallible;
-
-    async fn evaluate(&self, request: EvaluationRef<'_>) -> Result<Decision, Infallible> {
-        let owner = request
-            .resource
-            .properties
-            .as_ref()
-            .and_then(|properties| properties.get("owner"))
-            .and_then(|owner| owner.as_str());
-        Ok(match owner {
-            Some(owner) if owner == request.subject.id => Decision::permit(),
-            _ => Decision::deny(),
-        })
-    }
-}
-```
-
-To expose the search APIs, also implement `SubjectSearch`, `ResourceSearch` or
-`ActionSearch` and call `.subject_search()`, `.resource_search()` or
-`.action_search()` on the `PdpRouter`. The metadata then lists them.
-
-To add the PDP to an existing axum app: `app.merge(pdp_router)`.
-
-To protect routes of an axum app with the PDP, add `PepLayer` from
-`zengate-axum` (feature `axum`). It maps each request to an evaluation and
-refuses it with 403 unless the PDP permits:
+Protect a route of an axum app (feature `axum`, [guide](crates/zengate-axum)):
 
 ```rust,ignore
 let app = Router::new()
@@ -171,17 +90,46 @@ let app = Router::new()
     }));
 ```
 
-### 4. Before production
+Guard an MCP server (feature `mcp`, [guide](crates/zengate-mcp)):
 
-- Terminate TLS in front of the router (section 11.1 of the spec).
-- Authenticate the callers (PEPs) with a layer, for example OAuth 2.0 bearer
-  tokens or mTLS. The router accepts every caller.
-- Tune `Limits` (`max_body_bytes`, `max_evaluations`) with `.limits(..)`.
+```rust,ignore
+let app = Router::new()
+    .route("/mcp", post(mcp_handler))
+    .layer(McpGuardLayer::new(pdp_client, Binding::new("files")?, caller));
+```
 
-## Requirements
+To answer with your own logic instead of Cedar, implement the `Pdp` trait. The [`zengate-pdp` guide](crates/zengate-pdp) shows how.
 
-- Rust 1.89 or later (MSRV, set by `cedar-policy` 4.16).
+> [!IMPORTANT]
+> The decision point accepts every caller. Before production, put TLS in front of it, authenticate its callers with a layer (OAuth 2.0 bearer tokens or mTLS), and set its `Limits`.
 
-## License
+## Crates
 
-Apache-2.0. See `LICENSE`. Contributions require a DCO sign-off, see `CONTRIBUTING.md`.
+| Crate | What it does |
+|---|---|
+| [`zengate`](crates/zengate) | Re-exports the crates below behind feature flags |
+| [`zengate-types`](crates/zengate-types) | The types of the protocol |
+| [`zengate-pdp`](crates/zengate-pdp) | The `Pdp` trait and an axum router for the whole API |
+| [`zengate-cedar`](crates/zengate-cedar) | Cedar policies behind the `Pdp` trait |
+| [`zengate-client`](crates/zengate-client) | HTTP client: discovery, evaluations and searches |
+| [`zengate-axum`](crates/zengate-axum) | Middleware that protects axum routes |
+| [`zengate-mcp`](crates/zengate-mcp) | Guard for MCP servers over Streamable HTTP |
+| [`zengate-conformance`](crates/zengate-conformance) | The spec's examples as fixtures, and a CLI that tests a decision point |
+
+## Spec coverage
+
+| Section | API | Status |
+|---|---|---|
+| 6 | Evaluation | Done |
+| 7 | Evaluations, with the three semantics | Done |
+| 8 | Subject, resource and action search | Client and router done, not available with Cedar |
+| 9 | Metadata | Done, `signed_metadata` is not verified |
+| 10 | HTTPS JSON binding, `X-Request-ID` | Done |
+
+`zengate-mcp` does not filter the lists of tools, resources and prompts yet. The [spec notes](docs/spec-notes.md) explain the choices made where the text is ambiguous.
+
+## Contributing
+
+zengate needs Rust 1.89 or later. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request, and report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
+zengate is licensed under [Apache 2.0](LICENSE).
