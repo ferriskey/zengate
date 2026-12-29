@@ -102,11 +102,11 @@ Failed to deserialize the JSON body into the target type: missing field `resourc
 
 ### 3. Use it in your project
 
-The crates are not on crates.io yet. Depend on the repository:
+Add the dependencies:
 
 ```toml
 [dependencies]
-zengate = { git = "https://github.com/ferriskey/zengate", features = ["cedar"] }
+zengate = { version = "0.0.1", features = ["cedar"] }
 cedar-policy = "4.16"
 axum = "0.8"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }

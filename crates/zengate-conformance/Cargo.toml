@@ -43,8 +43,8 @@ cedar-policy.workspace = true
 http-body-util.workspace = true
 tokio.workspace = true
 tower.workspace = true
-zengate-cedar.workspace = true
-zengate-pdp.workspace = true
+zengate-cedar = { path = "../zengate-cedar" }
+zengate-pdp = { path = "../zengate-pdp" }
 
 [[bin]]
 name = "zengate-conformance"

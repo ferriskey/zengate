@@ -31,9 +31,9 @@ bytes.workspace = true
 cedar-policy.workspace = true
 http-body-util.workspace = true
 tokio.workspace = true
-zengate-cedar.workspace = true
-zengate-client = { workspace = true, features = ["reqwest"] }
-zengate-pdp.workspace = true
+zengate-cedar = { path = "../zengate-cedar" }
+zengate-client = { path = "../zengate-client", features = ["reqwest"] }
+zengate-pdp = { path = "../zengate-pdp" }
 
 [package.metadata.docs.rs]
 all-features = true
