@@ -16,7 +16,6 @@ This crate re-exports the zengate crates behind feature flags.
 | `conformance` | `zengate::conformance` | `zengate-conformance` | spec fixtures; the harness needs the `harness` feature of `zengate-conformance` |
 | `full` | all of the above | | |
 
-```toml
-[dependencies]
-zengate = { version = "0.0.1", features = ["cedar"] }
+```sh
+cargo add zengate --features cedar
 ```
