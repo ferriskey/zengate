@@ -30,9 +30,9 @@ zengate-types.workspace = true
 [dev-dependencies]
 cedar-policy.workspace = true
 tokio.workspace = true
-zengate-axum = { workspace = true, features = ["pdp"] }
-zengate-cedar.workspace = true
-zengate-client = { workspace = true, features = ["reqwest"] }
+zengate-axum = { path = "../zengate-axum", features = ["pdp"] }
+zengate-cedar = { path = "../zengate-cedar" }
+zengate-client = { path = "../zengate-client", features = ["reqwest"] }
 
 [package.metadata.docs.rs]
 all-features = true

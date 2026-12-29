@@ -18,7 +18,7 @@ thiserror.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-zengate-conformance.workspace = true
+zengate-conformance = { path = "../zengate-conformance" }
 
 [lints]
 workspace = true

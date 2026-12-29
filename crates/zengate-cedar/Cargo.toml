@@ -24,7 +24,7 @@ axum.workspace = true
 http-body-util.workspace = true
 tokio.workspace = true
 tower.workspace = true
-zengate-conformance.workspace = true
+zengate-conformance = { path = "../zengate-conformance" }
 
 [lints]
 workspace = true

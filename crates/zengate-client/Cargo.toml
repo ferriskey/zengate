@@ -32,8 +32,8 @@ http-body-util.workspace = true
 reqwest.workspace = true
 tokio = { workspace = true, features = ["net"] }
 tower.workspace = true
-zengate-conformance.workspace = true
-zengate-pdp.workspace = true
+zengate-conformance = { path = "../zengate-conformance" }
+zengate-pdp = { path = "../zengate-pdp" }
 
 [lints]
 workspace = true
