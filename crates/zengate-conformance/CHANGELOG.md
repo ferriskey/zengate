@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2](https://github.com/ferriskey/zengate/compare/zengate-conformance-v0.0.1...zengate-conformance-v0.0.2) - 2026-12-29
+
+### Other
+
+- update Cargo.lock dependencies
+
 ## [0.0.1](https://github.com/ferriskey/zengate/releases/tag/zengate-conformance-v0.0.1) - 2026-12-29
 
 ### Added
