@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.2](https://github.com/ferriskey/zengate/compare/zengate-v0.0.1...zengate-v0.0.2) - 2026-12-29
+
+### Other
+
+- *(readme)* install with cargo add ([#11](https://github.com/ferriskey/zengate/pull/11))
+- *(readme)* present zengate with a banner and a quick start ([#8](https://github.com/ferriskey/zengate/pull/8))
+
 ## [0.0.1](https://github.com/ferriskey/zengate/releases/tag/zengate-v0.0.1) - 2026-12-29
 
 ### Added

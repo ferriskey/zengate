@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.0.2"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -13,13 +13,13 @@ keywords = ["authzen", "authorization", "pdp", "openid", "cedar"]
 categories = ["authentication", "web-programming"]
 
 [workspace.dependencies]
-zengate-types = { version = "0.0.1", path = "crates/zengate-types" }
-zengate-client = { version = "0.0.1", path = "crates/zengate-client", default-features = false }
-zengate-pdp = { version = "0.0.1", path = "crates/zengate-pdp" }
-zengate-cedar = { version = "0.0.1", path = "crates/zengate-cedar" }
-zengate-axum = { version = "0.0.1", path = "crates/zengate-axum" }
-zengate-mcp = { version = "0.0.1", path = "crates/zengate-mcp" }
-zengate-conformance = { version = "0.0.1", path = "crates/zengate-conformance" }
+zengate-types = { version = "0.0.2", path = "crates/zengate-types" }
+zengate-client = { version = "0.0.2", path = "crates/zengate-client", default-features = false }
+zengate-pdp = { version = "0.0.2", path = "crates/zengate-pdp" }
+zengate-cedar = { version = "0.0.2", path = "crates/zengate-cedar" }
+zengate-axum = { version = "0.0.2", path = "crates/zengate-axum" }
+zengate-mcp = { version = "0.0.2", path = "crates/zengate-mcp" }
+zengate-conformance = { version = "0.0.2", path = "crates/zengate-conformance" }
 
 axum = { version = "0.8.9", default-features = false, features = ["json", "tokio", "http1"] }
 bytes = "1.10"
