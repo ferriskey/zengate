@@ -2704,7 +2704,7 @@ dependencies = [
 
 [[package]]
 name = "zengate"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "cedar-policy",
@@ -2720,7 +2720,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-axum"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "bytes",
@@ -2738,7 +2738,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-cedar"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "cedar-policy",
@@ -2755,7 +2755,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-client"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "bytes",
@@ -2776,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-conformance"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "bytes",
@@ -2797,7 +2797,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-mcp"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "cedar-policy",
@@ -2816,7 +2816,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-pdp"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "http-body-util",
@@ -2833,7 +2833,7 @@ dependencies = [
 
 [[package]]
 name = "zengate-types"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
